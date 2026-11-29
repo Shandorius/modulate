@@ -36,6 +36,21 @@ describe('TokenStorageService', () => {
     );
   });
 
+  it('offers only the safe alternative scheme for a connectivity probe', () => {
+    expect(service.alternateSchemeUrl('http://192.168.1.185:8465')).toBe(
+      null,
+    );
+    expect(service.alternateSchemeUrl('https://192.168.1.185:8465')).toBe(
+      'http://192.168.1.185:8465',
+    );
+    expect(service.alternateSchemeUrl('http://modulate.mantaray.dev')).toBe(
+      'https://modulate.mantaray.dev',
+    );
+    expect(service.alternateSchemeUrl('https://modulate.mantaray.dev')).toBe(
+      null,
+    );
+  });
+
   it('keeps plain http for local and LAN addresses', () => {
     expect(service.normalizeUrl('http://192.168.1.185:8465')).toBe(
       'http://192.168.1.185:8465',

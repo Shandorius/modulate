@@ -44,6 +44,37 @@ export class AuthService {
     }
   }
 
+  /**
+   * Save and probe an instance URL. If the address does not answer on the
+   * given scheme, try the safe alternative (http for a LAN host, https for a
+   * public one) once before reporting failure.
+   */
+  async connectInstance(
+    value: string,
+  ): Promise<{ url: string; switched: boolean }> {
+    const primary = this.tokens.normalizeUrl(value);
+    if (!primary) {
+      throw new Error('Enter the full URL of your Modulate server.');
+    }
+    await this.setInstanceUrl(primary);
+    try {
+      await this.api.probe();
+      return { url: this.tokens.instanceUrl(), switched: false };
+    } catch (error) {
+      const alternate = this.tokens.alternateSchemeUrl(primary);
+      if (!alternate) throw error;
+      await this.setInstanceUrl(alternate);
+      await this.api.probe();
+      return { url: this.tokens.instanceUrl(), switched: true };
+    }
+  }
+
+  async forgetInstance(): Promise<void> {
+    await this.tokens.clear();
+    await this.tokens.clearInstanceUrl();
+    this.clearState();
+  }
+
   async bootstrap(force = false): Promise<void> {
     if (this.ready() && !force) return;
     if (this.bootPromise) return this.bootPromise;

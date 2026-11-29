@@ -1,7 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { ApiService } from '../../core/api.service';
 import { APP_NAME } from '../../core/app-config';
 import { AuthService } from '../../core/auth.service';
 import { Icon } from '../shared/icon';
@@ -43,15 +42,21 @@ import { Icon } from '../shared/icon';
                 [(ngModel)]="instanceUrl"
                 placeholder="https://music.example.com"
               />
-              <span class="field__hint">The same address you open in a browser. Public servers use https:// — a LAN address can stay http://.</span>
+              <span class="field__hint">{{ instanceHint }}</span>
             </label>
-            @if (auth.needsInstance()) {
-              <button class="btn btn--ghost btn--block" type="button" [disabled]="savingInstance()" (click)="saveInstance()">
-                {{ savingInstance() ? 'Checking…' : 'Use this server' }}
+            <div class="button-row">
+              <button class="btn btn--ghost" type="button" [disabled]="savingInstance()" (click)="saveInstance()">
+                {{ savingInstance() ? 'Checking…' : 'Save & test' }}
               </button>
-            }
+              @if (auth.tokens.instanceUrl()) {
+                <button class="btn btn--quiet" type="button" (click)="forgetInstance()">Forget</button>
+              }
+            </div>
             @if (instanceStatus(); as status) {
               <p class="field__hint field__hint--ok">{{ status }}</p>
+            }
+            @if (instanceError(); as message) {
+              <p class="form-error" role="alert">{{ message }}</p>
             }
           </div>
         }
@@ -138,13 +143,13 @@ import { Icon } from '../shared/icon';
 export class AuthPage implements OnInit {
   readonly appName = APP_NAME;
   readonly auth = inject(AuthService);
-  private readonly api = inject(ApiService);
   private readonly router = inject(Router);
 
   readonly mode = signal<'login' | 'register'>('login');
   readonly loading = signal(false);
   readonly savingInstance = signal(false);
   readonly instanceStatus = signal<string | null>(null);
+  readonly instanceError = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   readonly registration = signal({
     hasUsers: false,
@@ -157,7 +162,14 @@ export class AuthPage implements OnInit {
   displayName = '';
   instanceUrl = this.auth.tokens.instanceUrl();
 
+  get instanceHint(): string {
+    return this.auth.tokens.instanceUrl()
+      ? `Saved: ${this.auth.tokens.instanceUrl()}. The same address you open in a browser.`
+      : 'The same address you open in a browser. Public servers use https:// — a LAN address can stay http://.';
+  }
+
   async ngOnInit(): Promise<void> {
+    this.instanceUrl = this.auth.tokens.instanceUrl();
     await this.refreshRegistrationStatus();
   }
 
@@ -180,18 +192,33 @@ export class AuthPage implements OnInit {
   async saveInstance(): Promise<void> {
     this.error.set(null);
     this.instanceStatus.set(null);
+    this.instanceError.set(null);
     this.savingInstance.set(true);
     try {
-      await this.auth.setInstanceUrl(this.instanceUrl);
-      this.instanceUrl = this.auth.tokens.instanceUrl();
-      await this.api.probe();
-      this.instanceStatus.set(`Connected to ${this.instanceUrl}.`);
+      const result = await this.auth.connectInstance(this.instanceUrl);
+      this.instanceUrl = result.url;
+      this.instanceStatus.set(
+        result.switched
+          ? `Connected over ${result.url}. Use this address in the field above.`
+          : `Connected to ${result.url}.`,
+      );
       await this.refreshRegistrationStatus();
     } catch (error) {
-      this.error.set((error as Error).message);
+      this.instanceError.set((error as Error).message);
     } finally {
       this.savingInstance.set(false);
     }
+  }
+
+  async forgetInstance(): Promise<void> {
+    if (!window.confirm('Forget the saved server address? You will need to enter it again.')) {
+      return;
+    }
+    await this.auth.forgetInstance();
+    this.instanceUrl = '';
+    this.instanceStatus.set(null);
+    this.instanceError.set(null);
+    this.error.set(null);
   }
 
   async submit(): Promise<void> {

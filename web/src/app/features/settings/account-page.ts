@@ -24,6 +24,33 @@ import { ToastService } from '../../core/toast.service';
         <p class="small muted">Local account on this Modulate instance.</p>
       </section>
 
+      @if (auth.isNative()) {
+        <section class="section">
+          <div class="section__head">
+            <h2 class="section__title">Server connection</h2>
+          </div>
+          <form class="form card" (ngSubmit)="saveServer()">
+            <label class="field">
+              <span class="field__label">Modulate server URL</span>
+              <input class="input" name="serverUrl" [(ngModel)]="serverUrl" inputmode="url" maxlength="500" placeholder="https://music.example.com" />
+              <span class="field__hint">Currently using {{ auth.tokens.instanceUrl() || 'no server yet' }}. Changing it signs you out.</span>
+            </label>
+            @if (serverError()) {
+              <p class="form-error" role="alert">{{ serverError() }}</p>
+            }
+            @if (serverStatus()) {
+              <p class="field__hint field__hint--ok">{{ serverStatus() }}</p>
+            }
+            <div class="button-row">
+              <button class="btn btn--ghost" type="submit" [disabled]="savingServer()">
+                {{ savingServer() ? 'Checking…' : 'Save & test' }}
+              </button>
+              <button class="btn btn--quiet" type="button" (click)="forgetServer()">Forget server</button>
+            </div>
+          </form>
+        </section>
+      }
+
       <section class="section">
         <div class="section__head">
           <h2 class="section__title">Your name</h2>
@@ -117,7 +144,11 @@ export class SettingsAccountPage implements OnInit {
   newPassword = '';
   confirmPassword = '';
   deletePassword = '';
+  serverUrl = this.auth.tokens.instanceUrl();
 
+  readonly savingServer = signal(false);
+  readonly serverStatus = signal<string | null>(null);
+  readonly serverError = signal<string | null>(null);
   readonly savingName = signal(false);
   readonly savingPassword = signal(false);
   readonly deleting = signal(false);
@@ -129,6 +160,45 @@ export class SettingsAccountPage implements OnInit {
 
   ngOnInit(): void {
     this.displayName = this.auth.user()?.displayName || '';
+  }
+
+  async saveServer(): Promise<void> {
+    const previous = this.auth.tokens.instanceUrl();
+    this.savingServer.set(true);
+    this.serverStatus.set(null);
+    this.serverError.set(null);
+    try {
+      const result = await this.auth.connectInstance(this.serverUrl);
+      this.serverUrl = result.url;
+      const changed = previous !== this.serverUrl;
+      if (changed) {
+        this.toast.show(`Server set to ${this.serverUrl}. Sign in again.`);
+        await this.router.navigateByUrl('/login');
+        return;
+      }
+      this.serverStatus.set(
+        result.switched
+          ? `Connected over ${this.serverUrl}. Use this address in the field above.`
+          : `Connected to ${this.serverUrl}.`,
+      );
+    } catch (error) {
+      const message = (error as Error).message;
+      if (previous !== this.auth.tokens.instanceUrl()) {
+        this.toast.show(message);
+        await this.router.navigateByUrl('/login');
+        return;
+      }
+      this.serverError.set(message);
+    } finally {
+      this.savingServer.set(false);
+    }
+  }
+
+  async forgetServer(): Promise<void> {
+    if (!window.confirm('Forget the saved server and sign out?')) return;
+    await this.auth.forgetInstance();
+    this.toast.show('Server forgotten.');
+    await this.router.navigateByUrl('/login');
   }
 
   async saveName(): Promise<void> {

@@ -101,6 +101,34 @@ export class TokenStorageService {
     await SecureStorage.set(INSTANCE_KEY, normalized);
   }
 
+  async clearInstanceUrl(): Promise<void> {
+    this._instanceUrl.set('');
+    if (!this.native) return;
+    await this.ensureSecure();
+    await SecureStorage.remove(INSTANCE_KEY).catch(() => {});
+  }
+
+  /**
+   * The other scheme for an address, used as a one-shot connectivity probe.
+   * Private hosts fall back to http, public hosts are only ever upgraded to
+   * https so a password is never sent in cleartext across the internet.
+   */
+  alternateSchemeUrl(value: string): string | null {
+    try {
+      const url = new URL(value);
+      if (url.protocol === 'https:' && isPrivateHost(url.hostname)) {
+        url.protocol = 'http:';
+      } else if (url.protocol === 'http:' && !isPrivateHost(url.hostname)) {
+        url.protocol = 'https:';
+      } else {
+        return null;
+      }
+      return url.toString().replace(/\/+$/, '');
+    } catch {
+      return null;
+    }
+  }
+
   normalizeUrl(value: string): string {
     const trimmed = String(value || '').trim().replace(/\/+$/, '');
     if (!trimmed) return '';

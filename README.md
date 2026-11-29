@@ -581,6 +581,17 @@ The token is stored in Android Keystore-backed secure storage. Native requests
 use bearer tokens only; cookies are a web-only session mechanism and are never
 sent cross-origin from the app.
 
+The saved server address can be changed without clearing app data:
+
+- On the login screen, edit **Modulate server URL** and press **Save & test**.
+- While signed in, open **Settings → Account → Server connection**.
+- **Forget server** removes the stored address and signs out.
+
+`Save & test` probes `/health` and reports the exact address it tried. If a LAN
+address was saved as `https://`, the app retries it once over `http://`; public
+addresses are only ever tried over `https://`, so credentials are never sent in
+cleartext across the internet.
+
 The merged manifest includes:
 
 ```text
