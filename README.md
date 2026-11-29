@@ -592,6 +592,13 @@ address was saved as `https://`, the app retries it once over `http://`; public
 addresses are only ever tried over `https://`, so credentials are never sent in
 cleartext across the internet.
 
+If the Android WebView cannot reach the address — CORS, mixed content, or a
+blocked route — API calls automatically retry once through the app's **native
+HTTP stack** and continue there for the rest of the session. When both fail, the
+error includes a native reachability check so a WebView policy problem can be
+told apart from a network or VPN problem. Audio streaming still uses the
+WebView, so the device must be able to route to the server either way.
+
 The merged manifest includes:
 
 ```text

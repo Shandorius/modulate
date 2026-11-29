@@ -1,9 +1,21 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, InjectionToken, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { Capacitor } from '@capacitor/core';
+import {
+  Capacitor,
+  CapacitorHttp,
+  HttpOptions,
+  HttpResponse,
+} from '@capacitor/core';
 import { DEFAULT_API_BASE } from './app-config';
 import { TokenStorageService } from './token-storage.service';
+
+export type NativeHttpRequest = (options: HttpOptions) => Promise<HttpResponse>;
+
+export const NATIVE_HTTP = new InjectionToken<NativeHttpRequest>('NATIVE_HTTP', {
+  providedIn: 'root',
+  factory: () => (options) => CapacitorHttp.request(options),
+});
 
 export class ApiError extends Error {
   constructor(
@@ -19,6 +31,11 @@ export class ApiError extends Error {
 export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly tokens = inject(TokenStorageService);
+  private readonly nativeHttp = inject(NATIVE_HTTP);
+
+  // Set after the WebView has failed once and the native stack succeeded.
+  // Every later request then goes straight through Android's HTTP client.
+  private useNativeHttp = false;
 
   private get native(): boolean {
     return Capacitor.isNativePlatform();
@@ -71,6 +88,11 @@ export class ApiService {
     body?: unknown,
   ): Promise<T> {
     const token = this.tokens.token();
+
+    if (this.native && this.useNativeHttp) {
+      return this.nativeRequest<T>(method, path, body, token);
+    }
+
     const headers = token
       ? new HttpHeaders({ Authorization: `Bearer ${token}` })
       : undefined;
@@ -93,11 +115,69 @@ export class ApiService {
         | { error?: { code?: string; message?: string } }
         | undefined;
       const status = Number(response.status) || 0;
+
+      // A zero status is a WebView-level failure: CORS, mixed content, DNS or
+      // a blocked route. Android's own HTTP stack is not subject to those
+      // rules, so try it once before giving up.
+      if (this.native && status === 0) {
+        try {
+          const result = await this.nativeRequest<T>(method, path, body, token);
+          this.useNativeHttp = true;
+          return result;
+        } catch {
+          // Fall through to the WebView error; it is the more useful one.
+        }
+      }
+
       const message =
         status === 0
           ? `Could not reach ${this.apiRoot() || 'your Modulate server'}. Check the address (it usually starts with https://) and that this device is online.`
           : payload?.error?.message || response.message || 'Request failed.';
       throw new ApiError(message, status, payload?.error?.code);
     }
+  }
+
+  private async nativeRequest<T>(
+    method: string,
+    path: string,
+    body: unknown,
+    token: string | null,
+  ): Promise<T> {
+    const response = await this.nativeHttp({
+      method,
+      url: `${this.apiRoot()}${path}`,
+      headers: {
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      ...(body === undefined ? {} : { data: body }),
+      connectTimeout: 15000,
+      readTimeout: 30000,
+      responseType: 'json',
+    });
+
+    const status = Number(response.status) || 0;
+    let data = response.data as
+      | { error?: { code?: string; message?: string } }
+      | string
+      | undefined;
+    if (typeof data === 'string') {
+      try {
+        data = JSON.parse(data);
+      } catch {
+        // Leave non-JSON responses as-is.
+      }
+    }
+
+    if (status >= 200 && status < 300) {
+      return data as T;
+    }
+
+    const payload = typeof data === 'object' && data ? data : undefined;
+    throw new ApiError(
+      payload?.error?.message || `Request failed (HTTP ${status}).`,
+      status,
+      payload?.error?.code,
+    );
   }
 }

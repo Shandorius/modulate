@@ -9,7 +9,7 @@ vi.hoisted(() => {
   (globalThis as unknown as { androidBridge: unknown }).androidBridge = {};
 });
 
-import { ApiError, ApiService } from './api.service';
+import { ApiError, ApiService, NATIVE_HTTP } from './api.service';
 import { TokenStorageService } from './token-storage.service';
 
 describe('ApiService on native', () => {
@@ -29,10 +29,18 @@ describe('ApiService on native', () => {
             instanceUrl: () => 'https://music.example.com',
           },
         },
+        {
+          provide: NATIVE_HTTP,
+          useValue: vi.fn().mockRejectedValue(new Error('native stack offline')),
+        },
       ],
     });
     service = TestBed.inject(ApiService);
   });
+
+  function nativeMock(): ReturnType<typeof vi.fn> {
+    return TestBed.inject(NATIVE_HTTP) as unknown as ReturnType<typeof vi.fn>;
+  }
 
   it('uses the stored instance URL and never sends cookies', async () => {
     await service.auth('POST', '/auth/mobile/login', { email: 'a@b.c' });
@@ -54,6 +62,32 @@ describe('ApiService on native', () => {
     expect(service.url('https://cdn.example.com/a.jpg')).toBe(
       'https://cdn.example.com/a.jpg',
     );
+  });
+
+  it('falls back to the native HTTP stack when the WebView cannot connect', async () => {
+    request.mockReturnValue(
+      throwError(() => Object.assign(new Error('Http failure response'), {
+        status: 0,
+      })),
+    );
+    nativeMock().mockResolvedValue({
+      status: 200,
+      data: { ok: true },
+      headers: {},
+      url: 'https://music.example.com/api/v1/health',
+    });
+
+    await expect(service.get('/health')).resolves.toEqual({ ok: true });
+    expect(nativeMock()).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: 'https://music.example.com/api/v1/health',
+        responseType: 'json',
+      }),
+    );
+
+    request.mockClear();
+    await service.get('/health');
+    expect(request).not.toHaveBeenCalled();
   });
 
   it('explains unreachable servers instead of surfacing status 0', async () => {

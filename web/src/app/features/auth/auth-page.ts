@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { App } from '@capacitor/app';
 import { APP_NAME } from '../../core/app-config';
 import { AuthService } from '../../core/auth.service';
 import { Icon } from '../shared/icon';
@@ -43,6 +44,9 @@ import { Icon } from '../shared/icon';
                 placeholder="https://music.example.com"
               />
               <span class="field__hint">{{ instanceHint }}</span>
+              @if (appLabel()) {
+                <span class="field__hint">{{ appLabel() }}</span>
+              }
             </label>
             <div class="button-row">
               <button class="btn btn--ghost" type="button" [disabled]="savingInstance()" (click)="saveInstance()">
@@ -150,6 +154,7 @@ export class AuthPage implements OnInit {
   readonly savingInstance = signal(false);
   readonly instanceStatus = signal<string | null>(null);
   readonly instanceError = signal<string | null>(null);
+  readonly appLabel = signal('');
   readonly error = signal<string | null>(null);
   readonly registration = signal({
     hasUsers: false,
@@ -170,6 +175,17 @@ export class AuthPage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     this.instanceUrl = this.auth.tokens.instanceUrl();
+    if (this.auth.isNative()) {
+      try {
+        const info = await App.getInfo();
+        const chrome = /Chrome\/([\d.]+)/.exec(navigator.userAgent)?.[1] || 'unknown';
+        this.appLabel.set(
+          `App ${info.version} (${info.build}) · Android · WebView ${chrome}`,
+        );
+      } catch {
+        // Diagnostics are optional.
+      }
+    }
     await this.refreshRegistrationStatus();
   }
 

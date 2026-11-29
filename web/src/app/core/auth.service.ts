@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { APP_NAME } from './app-config';
 import { ApiService } from './api.service';
 import { LibraryService } from './library.service';
@@ -62,10 +62,46 @@ export class AuthService {
       return { url: this.tokens.instanceUrl(), switched: false };
     } catch (error) {
       const alternate = this.tokens.alternateSchemeUrl(primary);
-      if (!alternate) throw error;
+      if (!alternate) {
+        throw new Error(
+          `${(error as Error).message} ${await this.nativeNetworkCheck(primary)}`.trim(),
+        );
+      }
       await this.setInstanceUrl(alternate);
-      await this.api.probe();
-      return { url: this.tokens.instanceUrl(), switched: true };
+      try {
+        await this.api.probe();
+        return { url: this.tokens.instanceUrl(), switched: true };
+      } catch (alternateError) {
+        throw new Error(
+          `${(alternateError as Error).message} ${await this.nativeNetworkCheck(
+            alternate,
+          )}`.trim(),
+        );
+      }
+    }
+  }
+
+  /**
+   * When the WebView cannot reach the server, ask Android's native HTTP stack
+   * the same question. A native success means a WebView policy is blocking the
+   * address; a native failure means the device itself cannot route to it.
+   */
+  private async nativeNetworkCheck(url: string): Promise<string> {
+    if (!this.isNative()) return '';
+    try {
+      const response = await CapacitorHttp.get({
+        url: `${url.replace(/\/+$/, '')}/health`,
+        connectTimeout: 6000,
+        readTimeout: 6000,
+        responseType: 'json',
+      });
+      const status = Number(response.status) || 0;
+      if (status >= 200 && status < 300) {
+        return `Native network check reached the server (HTTP ${status}), so the WebView is blocking this address.`;
+      }
+      return `Native network check received HTTP ${status} from the server.`;
+    } catch (error) {
+      return `Native network check failed too: ${(error as Error).message}`;
     }
   }
 
