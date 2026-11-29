@@ -5,6 +5,7 @@ import { APP_NAME } from '../../core/app-config';
 import { AuthService } from '../../core/auth.service';
 import { IngestService } from '../../core/ingest.service';
 import { LocalNotificationService } from '../../core/local-notification.service';
+import { MediaSessionService } from '../../core/media-session.service';
 import { PlayerService } from '../../core/player.service';
 import { ToastService } from '../../core/toast.service';
 import { PlayerBar } from '../shared/player-bar';
@@ -73,10 +74,12 @@ export class Shell implements OnInit, OnDestroy {
   private readonly localNotifications = inject(LocalNotificationService);
   private readonly ingest = inject(IngestService);
   private readonly player = inject(PlayerService);
+  private readonly mediaSession = inject(MediaSessionService);
 
   async ngOnInit(): Promise<void> {
     await this.auth.bootstrap();
     await this.player.init();
+    await this.mediaSession.start();
     void this.ingest.load();
     void this.localNotifications.initialize();
     void App.addListener('appStateChange', ({ isActive }) => {
@@ -91,6 +94,7 @@ export class Shell implements OnInit, OnDestroy {
   }
 
   async ngOnDestroy(): Promise<void> {
+    await this.mediaSession.stop();
     await this.player.destroy();
   }
 }

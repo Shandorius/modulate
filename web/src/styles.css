@@ -33,6 +33,12 @@
   --font-display: var(--font-body);
   --nav-h: 74px;
   --player-h: 96px;
+  /* Android 15+ draws apps edge-to-edge. Capacitor's SystemBars plugin writes
+     the real values; env() keeps iOS and the browser correct. */
+  --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
   --page-pad: clamp(16px, 4vw, 38px);
   --max: 1220px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -186,6 +192,7 @@ video {
   position: sticky;
   top: 0;
   z-index: 20;
+  padding-top: var(--safe-top);
   border-bottom: 1px solid var(--border);
   background: rgb(7 10 8 / 78%);
   backdrop-filter: blur(18px);
@@ -233,7 +240,8 @@ video {
 .app-main {
   width: min(100%, var(--max));
   margin: 0 auto;
-  padding: 20px var(--page-pad) calc(var(--player-h) + var(--nav-h) + 64px);
+  padding: 20px var(--page-pad)
+    calc(var(--player-h) + var(--nav-h) + 64px + var(--safe-bottom));
 }
 
 .page {
@@ -1529,7 +1537,8 @@ code,
   align-content: center;
   justify-content: center;
   gap: clamp(30px, 7vw, 90px);
-  padding: 34px var(--page-pad);
+  padding: calc(34px + var(--safe-top)) var(--page-pad)
+    calc(34px + var(--safe-bottom));
   background:
     radial-gradient(circle at 18% 25%, rgb(var(--aura-rgb) / 9%), transparent 28rem),
     radial-gradient(circle at 82% 80%, rgb(45 88 63 / 16%), transparent 34rem);
@@ -1601,7 +1610,8 @@ code,
   justify-content: center;
   gap: 25px;
   margin: 0 auto;
-  padding: 34px var(--page-pad);
+  padding: calc(34px + var(--safe-top)) var(--page-pad)
+    calc(34px + var(--safe-bottom));
 }
 
 .onboarding__top {
@@ -1631,7 +1641,7 @@ code,
 
 .player {
   position: fixed;
-  bottom: calc(var(--nav-h) + 18px);
+  bottom: calc(var(--nav-h) + 18px + var(--safe-bottom));
   left: 50%;
   z-index: 30;
   display: grid;
@@ -1760,7 +1770,7 @@ code,
 .announcement {
   position: fixed;
   right: var(--page-pad);
-  bottom: calc(var(--nav-h) + var(--player-h) + 28px);
+  bottom: calc(var(--nav-h) + var(--player-h) + 28px + var(--safe-bottom));
   left: var(--page-pad);
   z-index: 45;
   display: flex;
@@ -1787,7 +1797,7 @@ code,
 .queue-panel {
   position: fixed;
   right: 0;
-  bottom: calc(var(--nav-h) + var(--player-h) + 24px);
+  bottom: calc(var(--nav-h) + var(--player-h) + 24px + var(--safe-bottom));
   z-index: 40;
   display: flex;
   width: min(390px, 100%);
@@ -1880,7 +1890,8 @@ code,
   align-items: center;
   justify-content: center;
   gap: 9px;
-  padding: 58px var(--page-pad) 40px;
+  padding: calc(58px + var(--safe-top)) var(--page-pad)
+    calc(40px + var(--safe-bottom));
   background:
     radial-gradient(circle at 50% 18%, rgb(var(--aura-rgb) / 18%), transparent 34rem),
     var(--bg-deep);
@@ -1888,7 +1899,7 @@ code,
 
 .now-playing__close {
   position: absolute;
-  top: 18px;
+  top: calc(18px + var(--safe-top));
   right: 20px;
   color: var(--muted);
   font-size: 1.8rem;
@@ -1949,7 +1960,7 @@ code,
 
 .bottom-nav {
   position: fixed;
-  bottom: 12px;
+  bottom: calc(12px + var(--safe-bottom));
   left: 50%;
   z-index: 35;
   display: flex;
@@ -1995,7 +2006,7 @@ code,
 .toast {
   position: fixed;
   right: 18px;
-  bottom: calc(var(--nav-h) + var(--player-h) + 30px);
+  bottom: calc(var(--nav-h) + var(--player-h) + 30px + var(--safe-bottom));
   left: 18px;
   z-index: 70;
   display: flex;
@@ -2024,7 +2035,7 @@ code,
   inset: 0;
   z-index: 65;
   display: grid;
-  padding: 20px;
+  padding: calc(20px + var(--safe-top)) 20px calc(20px + var(--safe-bottom));
   place-items: center;
   background: rgb(0 0 0 / 62%);
   backdrop-filter: blur(5px);
@@ -2264,7 +2275,7 @@ code,
   }
 
   .queue-panel {
-    bottom: calc(var(--nav-h) + var(--player-h) + 24px);
+    bottom: calc(var(--nav-h) + var(--player-h) + 24px + var(--safe-bottom));
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
 
@@ -2372,7 +2383,7 @@ code,
   }
 
   .bottom-nav {
-    bottom: 16px;
+    bottom: calc(16px + var(--safe-bottom));
     width: min(calc(100% - 40px), 560px);
     height: 62px;
     border: 1px solid var(--border-strong);
@@ -2393,7 +2404,7 @@ code,
   }
 
   .player {
-    bottom: calc(var(--nav-h) + 18px);
+    bottom: calc(var(--nav-h) + 18px + var(--safe-bottom));
     width: calc(100% - 20px);
     grid-template-columns: 44px minmax(0, 1fr) auto;
     min-height: 84px;
@@ -2407,22 +2418,22 @@ code,
   }
 
   .bottom-nav {
-    bottom: 10px;
+    bottom: calc(10px + var(--safe-bottom));
     width: calc(100% - 20px);
     border-radius: 20px;
   }
 
   .queue-panel {
-    bottom: calc(var(--nav-h) + 118px);
+    bottom: calc(var(--nav-h) + 118px + var(--safe-bottom));
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
 
   .announcement {
-    bottom: calc(var(--nav-h) + 116px);
+    bottom: calc(var(--nav-h) + 116px + var(--safe-bottom));
   }
 
   .toast {
-    bottom: calc(var(--nav-h) + 118px);
+    bottom: calc(var(--nav-h) + 118px + var(--safe-bottom));
   }
 }
 

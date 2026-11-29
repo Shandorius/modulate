@@ -599,6 +599,17 @@ error includes a native reachability check so a WebView policy problem can be
 told apart from a network or VPN problem. Audio streaming still uses the
 WebView, so the device must be able to route to the server either way.
 
+While music is playing, the app publishes a native media session: the Android
+notification shade and lock screen show the title, artist, album, artwork, and
+transport controls, and headset/Bluetooth buttons work. Audio stays in the
+WebView; the media session is a controller for the same server-side queue, so
+pausing from the lock screen also pauses every other connected device. The app
+declares a `mediaPlayback` foreground service for this.
+
+The layout follows Android's edge-to-edge insets using Capacitor's
+`--safe-area-inset-*` values, so the top bar clears the status bar and the
+bottom navigation clears the system navigation buttons.
+
 The merged manifest includes:
 
 ```text
