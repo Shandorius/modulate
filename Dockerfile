@@ -3,6 +3,8 @@
 FROM node:22-bookworm-slim AS web-build
 WORKDIR /web
 COPY web/package*.json ./
+# Needed by the postinstall native-plugin fixup.
+COPY web/scripts/ ./scripts/
 RUN npm ci
 COPY web/ ./
 RUN npm run build
