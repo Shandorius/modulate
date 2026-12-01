@@ -1,4 +1,4 @@
-import { Injectable, effect, inject } from '@angular/core';
+import { Injectable, effect, inject, signal } from '@angular/core';
 import { Capacitor } from '@capacitor/core';
 import {
   ActionHandler,
@@ -23,9 +23,13 @@ export class MediaSessionService {
   private readonly native = Capacitor.isNativePlatform();
 
   private started = false;
+  private lastCommand: { action: string; at: number } | null = null;
   private lastTrackId: string | null = null;
   private lastPlaybackState: 'none' | 'paused' | 'playing' = 'none';
   private lastPositionAt = 0;
+
+  /** Last media control received, for the diagnostics line in Settings. */
+  readonly lastAction = signal<string | null>(null);
 
   constructor() {
     if (!this.native) return;
@@ -48,15 +52,22 @@ export class MediaSessionService {
     this.started = true;
 
     const handlers: Array<[MediaSessionAction, ActionHandler]> = [
-      ['play', () => this.resume()],
-      ['pause', () => this.pause()],
-      ['nexttrack', () => void this.player.next()],
-      ['previoustrack', () => void this.player.previous()],
-      ['stop', () => this.pause()],
+      ['play', () => void this.run('play', () => this.player.resume())],
+      ['pause', () => void this.run('pause', () => this.player.pause())],
+      ['nexttrack', () => void this.run('nexttrack', () => this.player.next())],
+      [
+        'previoustrack',
+        () => void this.run('previoustrack', () => this.player.previous()),
+      ],
+      ['stop', () => void this.run('stop', () => this.player.pause())],
       [
         'seekto',
         (details) => {
-          if (details.seekTime != null) void this.player.seek(details.seekTime);
+          if (details.seekTime != null) {
+            void this.run('seekto', () =>
+              this.player.seek(details.seekTime as number),
+            );
+          }
         },
       ],
     ];
@@ -80,12 +91,27 @@ export class MediaSessionService {
     );
   }
 
-  private resume(): void {
-    if (!this.player.isPlaying()) void this.player.togglePlay();
-  }
-
-  private pause(): void {
-    if (this.player.isPlaying()) void this.player.togglePlay();
+  /**
+   * The notification's play/pause intent can be delivered twice on some
+   * Android builds. Ignore an identical command that arrives immediately
+   * after the previous one.
+   */
+  private async run(action: string, task: () => Promise<void>): Promise<void> {
+    const now = Date.now();
+    if (
+      this.lastCommand &&
+      this.lastCommand.action === action &&
+      now - this.lastCommand.at < 500
+    ) {
+      return;
+    }
+    this.lastCommand = { action, at: now };
+    this.lastAction.set(action);
+    try {
+      await task();
+    } catch {
+      // Remote media controls are best-effort; the UI still works.
+    }
   }
 
   private async syncState(track: Track | null, playing: boolean): Promise<void> {

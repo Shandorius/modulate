@@ -248,6 +248,23 @@ export class PlayerService {
     }
   }
 
+  /** Explicit pause for remote controls; unlike togglePlay this is idempotent. */
+  async pause(): Promise<void> {
+    if (!this.current()) return;
+    this.audio.pause();
+    await this.action({ action: 'pause' });
+  }
+
+  /** Explicit resume for remote controls; never toggles to pause. */
+  async resume(): Promise<void> {
+    if (!this.current()) {
+      await this.action({ action: 'play' }, true);
+      return;
+    }
+    await this.tryPlay();
+    await this.action({ action: 'play' });
+  }
+
   async next(): Promise<void> {
     await this.action({ action: 'next' }, true);
     if (this.isPlaying()) await this.tryPlay();

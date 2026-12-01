@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { LocalNotificationService } from '../../core/local-notification.service';
+import { MediaSessionService } from '../../core/media-session.service';
 import { ToastService } from '../../core/toast.service';
 
 @Component({
@@ -22,6 +23,12 @@ import { ToastService } from '../../core/toast.service';
         <p class="eyebrow">Signed in as</p>
         <p>{{ auth.user()?.email }}</p>
         <p class="small muted">Local account on this Modulate instance.</p>
+        @if (auth.isNative()) {
+          <p class="small muted">
+            Last media control:
+            {{ mediaSession.lastAction() || 'none yet' }}
+          </p>
+        }
       </section>
 
       @if (auth.isNative()) {
@@ -135,6 +142,7 @@ import { ToastService } from '../../core/toast.service';
 })
 export class SettingsAccountPage implements OnInit {
   readonly auth = inject(AuthService);
+  readonly mediaSession = inject(MediaSessionService);
   private readonly local = inject(LocalNotificationService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
